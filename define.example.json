@@ -1,0 +1,13 @@
+{
+  "_comment": "dsh-xiaoyuzhou-podcast 动态插件定义示例。在 DSH Web GUI 的动态插件编辑器中，把本文件的 plugin.idPrefix 用作新插件前缀，code.host / code.client 分别取 src/host.js、src/client.js 的全部内容粘贴。host/client 两个函数体见 src/ 目录，避免在此重复内联。",
+  "plugin": {
+    "kind": "new",
+    "idPrefix": "xyzh"
+  },
+  "name": "小宇宙播客节目清单",
+  "purpose": "配置小宇宙播客主播列表后，每天自动抓取一次各播客的节目清单，在设置页展示、在聊天界面右侧栏展示每主播最新 3 期，支持内嵌播放、倍速、拖拽调宽与播放器拖拽移动。",
+  "code": {
+    "host": "见 src/host.js（原样复制全部内容）",
+    "client": "见 src/client.js（原样复制全部内容）"
+  }
+}

@@ -1,0 +1,17 @@
+# DSH plugin runtime state (contains your watched podcast list)
+xiaoyuzhou-state.json
+
+# Node
+node_modules/
+
+# Logs
+*.log
+npm-debug.log*
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Editors
+.idea/
+.vscode/

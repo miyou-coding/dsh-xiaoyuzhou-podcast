@@ -1,0 +1,31 @@
+{
+  "name": "dsh-xiaoyuzhou-podcast",
+  "version": "1.0.0",
+  "description": "DSH 动态 Cordis 插件：配置小宇宙播客主播列表，每天自动抓取节目清单，在设置页与聊天右侧栏展示，支持内嵌播放、倍速与拖拽。",
+  "keywords": [
+    "dsh",
+    "deepseek-harness",
+    "cordis",
+    "xiaoyuzhou",
+    "podcast",
+    "plugin"
+  ],
+  "license": "MIT",
+  "files": [
+    "src",
+    "scripts",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "check": "node scripts/check.js"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/miyou-coding/dsh-xiaoyuzhou-podcast.git"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "private": false
+}
