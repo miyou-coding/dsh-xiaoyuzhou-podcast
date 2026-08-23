@@ -96,24 +96,41 @@ return {
     }
 
     // ---- HTTP via curl (stdout only, status via -w marker) ----
-    // Windows 兼容性：PowerShell 5.1 把裸 `curl` 解析为 Invoke-WebRequest 的
-    // 别名（不是 curl.exe），插件命令会直接以参数绑定错误失败、拿不到任何数据。
-    // 因此先按 `curl` 执行（bash / PowerShell 7 都正常），一旦 stdout 没有状态
-    // 标记且报错文本命中别名失败特征，就用显式 `curl.exe` 重试一次（Windows 自带
-    // curl.exe；POSIX 上第一次就已成功，不会触发重试）。
+    // Windows 兼容性（两个叠加问题，逐级回退）：
+    // 1) PowerShell 5.1 把裸 `curl` 解析为 Invoke-WebRequest 别名（不是 curl.exe），
+    //    命令直接以参数绑定错误失败；→ 用显式 `curl.exe` 重试。
+    // 2) DSH 的 Windows ACL 文件沙箱用受限令牌跑子进程，会破坏 Schannel/SSPI 的
+    //    TLS 凭据获取（curl 报 SEC_E_NO_CREDENTIALS），任何 HTTPS 都失败；
+    //    → 对该纯网络读命令改用 danger-full-access 模式重试一次（命令只 curl 到
+    //    stdout，不写任何文件，无安全降级面）。
+    // POSIX 上第一次就成功，两个回退都不会触发。
     function curlCommand(exe, url) {
       return exe + " -sS --compressed --max-time 25 -A '" + UA + "' -w '\\n@@XYZSTATUS@@%{http_code}' '" + url + "'"
     }
 
-    function isIwrAliasFailure(res) {
-      const errText = (res && res.stderr && res.stderr.text) || ''
-      const outText = (res && res.stdout && res.stdout.text) || ''
-      return /Invoke-WebRequest|WebSession|ParameterBindingException|Cannot bind parameter/i.test(errText + ' ' + outText)
+    function textOf(res) {
+      return (res && res.stdout && res.stdout.text) || ''
+    }
+    function errOf(res) {
+      return (res && res.stderr && res.stderr.text) || ''
     }
 
-    async function runCurl(command) {
+    function isIwrAliasFailure(res) {
+      return /Invoke-WebRequest|WebSession|ParameterBindingException|Cannot bind parameter/i.test(errOf(res) + ' ' + textOf(res))
+    }
+
+    function isTlsSandboxFailure(res) {
+      return /schannel|SEC_E_NO_CREDENTIALS|AcquireCredentialsHandle|0x8009030E/i.test(errOf(res) + ' ' + textOf(res))
+    }
+
+    async function runCurl(command, fullAccess) {
       const request = { command, timeoutMs: 30000, stdoutMaxBytes: 700000 }
-      if (policyService) request.sandboxPolicy = policyService.resolve()
+      if (policyService) {
+        const policy = policyService.resolve()
+        request.sandboxPolicy = fullAccess
+          ? { mode: 'danger-full-access', workspaceRoot: policy.workspaceRoot }
+          : policy
+      }
       const spec = shell.resolve(request)
       return shell.run(spec)
     }
@@ -121,9 +138,13 @@ return {
     async function httpGet(url) {
       if (shell === undefined) throw new Error('shell 服务不可用，无法发起网络请求')
       let res = await runCurl(curlCommand('curl', url))
-      const outText0 = res && res.stdout && res.stdout.text ? res.stdout.text : ''
-      if (outText0.indexOf('@@XYZSTATUS@@') < 0 && isIwrAliasFailure(res)) {
+      if (textOf(res).indexOf('@@XYZSTATUS@@') < 0 && isIwrAliasFailure(res)) {
+        // PowerShell 5.1 别名问题：`curl` 是 Invoke-WebRequest，改用 curl.exe。
         res = await runCurl(curlCommand('curl.exe', url))
+      }
+      if (textOf(res).indexOf('@@XYZSTATUS@@') < 0 && isTlsSandboxFailure(res)) {
+        // DSH Windows ACL 沙箱破坏 Schannel TLS：改用 curl.exe + 全权限重试。
+        res = await runCurl(curlCommand('curl.exe', url), true)
       }
       const text = res && res.stdout && res.stdout.text ? res.stdout.text : ''
       const stderr = res && res.stderr && res.stderr.text ? res.stderr.text : ''

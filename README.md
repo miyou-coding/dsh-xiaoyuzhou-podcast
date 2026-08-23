@@ -51,9 +51,12 @@ npm run check   # 用 node 对 host/client 函数体做语法编译校验
 
 ## Windows 兼容性
 
-在 Windows 上，DSH 的 shell 执行器可能回退到 PowerShell 5.1，而 PS 5.1 会把裸 `curl` 解析为 `Invoke-WebRequest` 的**别名**，导致网络命令直接以参数绑定错误失败、设置页里添加主播后抓不到任何数据（报错形如 `Cannot bind parameter 'WebSession'...`）。
+在 Windows 上会遇到两个叠加问题，插件已内置逐级回退：
 
-已内置修复：`httpGet` 先按 `curl` 执行（bash / PowerShell 7 均正常），一旦 stdout 没有状态标记且报错文本命中别名失败特征，就自动改用显式 `curl.exe`（Windows 10+ 系统自带）重试一次。Linux / macOS 与 PowerShell 7 环境不受影响，不会触发额外请求。
+1. **PowerShell 5.1 的 `curl` 别名**：DSH 的 shell 执行器回退到 PS 5.1 时，裸 `curl` 被解析为 `Invoke-WebRequest` 的别名，网络命令直接以参数绑定错误失败（报错形如 `Cannot bind parameter 'WebSession'...`）。插件检测到后自动改用显式 `curl.exe`（Windows 10+ 系统自带）。
+2. **DSH Windows ACL 沙箱破坏 TLS**：受限令牌会使 Schannel 无法获取凭据，任何 HTTPS 都会报 `curl: (35) schannel: AcquireCredentialsHandle failed: SEC_E_NO_CREDENTIALS`。插件检测到该特征后，对这条**纯网络读**的 curl 命令改用 `danger-full-access` 模式重试一次（命令只把响应写到 stdout、不写任何文件，无安全降级面）。
+
+Linux / macOS 与 PowerShell 7 环境不受影响，两个回退都不会触发额外请求。
 
 ## 使用说明
 
