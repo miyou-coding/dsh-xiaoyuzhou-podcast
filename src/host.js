@@ -96,13 +96,35 @@ return {
     }
 
     // ---- HTTP via curl (stdout only, status via -w marker) ----
-    async function httpGet(url) {
-      if (shell === undefined) throw new Error('shell 服务不可用，无法发起网络请求')
-      const command = "curl -sS --compressed --max-time 25 -A '" + UA + "' -w '\\n@@XYZSTATUS@@%{http_code}' '" + url + "'"
+    // Windows 兼容性：PowerShell 5.1 把裸 `curl` 解析为 Invoke-WebRequest 的
+    // 别名（不是 curl.exe），插件命令会直接以参数绑定错误失败、拿不到任何数据。
+    // 因此先按 `curl` 执行（bash / PowerShell 7 都正常），一旦 stdout 没有状态
+    // 标记且报错文本命中别名失败特征，就用显式 `curl.exe` 重试一次（Windows 自带
+    // curl.exe；POSIX 上第一次就已成功，不会触发重试）。
+    function curlCommand(exe, url) {
+      return exe + " -sS --compressed --max-time 25 -A '" + UA + "' -w '\\n@@XYZSTATUS@@%{http_code}' '" + url + "'"
+    }
+
+    function isIwrAliasFailure(res) {
+      const errText = (res && res.stderr && res.stderr.text) || ''
+      const outText = (res && res.stdout && res.stdout.text) || ''
+      return /Invoke-WebRequest|WebSession|ParameterBindingException|Cannot bind parameter/i.test(errText + ' ' + outText)
+    }
+
+    async function runCurl(command) {
       const request = { command, timeoutMs: 30000, stdoutMaxBytes: 700000 }
       if (policyService) request.sandboxPolicy = policyService.resolve()
       const spec = shell.resolve(request)
-      const res = await shell.run(spec)
+      return shell.run(spec)
+    }
+
+    async function httpGet(url) {
+      if (shell === undefined) throw new Error('shell 服务不可用，无法发起网络请求')
+      let res = await runCurl(curlCommand('curl', url))
+      const outText0 = res && res.stdout && res.stdout.text ? res.stdout.text : ''
+      if (outText0.indexOf('@@XYZSTATUS@@') < 0 && isIwrAliasFailure(res)) {
+        res = await runCurl(curlCommand('curl.exe', url))
+      }
       const text = res && res.stdout && res.stdout.text ? res.stdout.text : ''
       const stderr = res && res.stderr && res.stderr.text ? res.stderr.text : ''
       const marker = '\n@@XYZSTATUS@@'

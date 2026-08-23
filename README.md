@@ -49,6 +49,12 @@ DSH 动态插件是进程内临时的 Cordis 插件，通过 Web GUI 的动态�
 npm run check   # 用 node 对 host/client 函数体做语法编译校验
 ```
 
+## Windows 兼容性
+
+在 Windows 上，DSH 的 shell 执行器可能回退到 PowerShell 5.1，而 PS 5.1 会把裸 `curl` 解析为 `Invoke-WebRequest` 的**别名**，导致网络命令直接以参数绑定错误失败、设置页里添加主播后抓不到任何数据（报错形如 `Cannot bind parameter 'WebSession'...`）。
+
+已内置修复：`httpGet` 先按 `curl` 执行（bash / PowerShell 7 均正常），一旦 stdout 没有状态标记且报错文本命中别名失败特征，就自动改用显式 `curl.exe`（Windows 10+ 系统自带）重试一次。Linux / macOS 与 PowerShell 7 环境不受影响，不会触发额外请求。
+
 ## 使用说明
 
 ### 添加主播
