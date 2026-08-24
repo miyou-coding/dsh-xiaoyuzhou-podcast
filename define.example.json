@@ -1,5 +1,5 @@
 {
-  "_comment": "dsh-xiaoyuzhou-podcast 动态插件定义示例。在 DSH Web GUI 的动态插件编辑器中，把本文件的 plugin.idPrefix 用作新插件前缀，code.host / code.client 分别取 src/host.js、src/client.js 的全部内容粘贴。host/client 两个函数体见 src/ 目录，避免在此重复内联。",
+  "_comment": "dsh-xiaoyuzhou-podcast 插件定义示例。持久安装（推荐）：dsh plugin --profile web add link:/path/to/dsh-xiaoyuzhou-podcast，重启 dsh web 生效（跨重启保留）。动态安装（临时）：在 DSH Web GUI 的动态插件编辑器中，把本文件的 plugin.idPrefix 用作新插件前缀，code.host / code.client 分别取 src/host.js、src/client.js 的全部内容粘贴。host/client 两个函数体见 src/ 目录，避免在此重复内联。",
   "plugin": {
     "kind": "new",
     "idPrefix": "xyzh"
